@@ -1,6 +1,6 @@
 # Plans
 
-Working plan for open issues and pull requests on `@ncstate/sat-popover`. Last updated 2026-12-14.
+Working plan for open issues and pull requests on `@ncstate/sat-popover`. Last updated 2026-12-17.
 
 Issues carry a type label (`bug`, `feature`, `chore`, `dependencies`) and, where one fits, an area label (`animations`, `positioning`, `anchoring`). The phases below follow those area labels.
 
@@ -31,21 +31,22 @@ Phases 4–6 are independent of each other and can be picked up in any order onc
 
 PR #363 (thalfeld). It replaces the animations DSL with CSS driven by `animate.enter` / `animate.leave`, adds the `SAT_POPOVER_ANIMATIONS` token, honours `prefers-reduced-motion`, and gives `DEFAULT_TRANSITION` a default. Major changeset.
 
-Status: changes requested (2026-11-14). A follow-up comment withdrew the reopen-race point after the demo showed it does not occur in a browser. On 2026-11-17 the author rebased on master and pushed `04bc0ea` addressing the review. The PR is mergeable, but no CI checks have run on the new commits.
+Status: changes requested again (2026-12-17), waiting on the author. The first review (2026-11-14) was addressed in `04bc0ea` (2026-11-17). The re-review of that commit found a regression in the demo: `afterClose` does not fire if `horizontalAlign` changed while the popover was open. Tests, lint and the library build pass locally, but the animated path cannot run in jsdom, so the suite does not catch it.
 
-Done by the author (2026-11-17, not yet re-reviewed):
+Done by the author (2026-11-17, re-reviewed 2026-12-17):
 
 - [x] Rebased on master, including over #353 and #365 (dropped the `_state` line from #365; its regression test still passes).
 - [x] `popover-zone.spec.ts` uses `SAT_POPOVER_ANIMATIONS` instead of `provideNoopAnimations`.
 - [x] Kept the zone/zoneless note in the README setup block; added a line about reduced motion.
 - [x] Removed the bare `catch` in `_scheduleCompletion` and added a test for it.
-- [ ] Left the `ngZone.run(() => {})` nudge without a comment; the author offered to add one.
+- [x] Left the `ngZone.run(() => {})` nudge as is, which is fine.
 
 Remaining before merge:
 
-- [ ] Get CI to run on the new commits (a fork PR may need a maintainer to approve the workflow run).
-- [ ] Re-review `04bc0ea`.
-- [ ] Click through the demo, including #78 (change alignment while open), which has not been checked.
+- [ ] Blocking: complete the close when the overlay has already been disposed. Changing `horizontalAlign` while open disposes the overlay as it detaches, so no animation event fires and `afterClose` is late or lost. `verticalAlign`, `forceAlignment`, `lockAlignment` and `scrollStrategy` share the code path but were not tested separately. The review includes a fix that worked in the demo.
+- [ ] Ignore `animationend` events that bubble up from projected content in `_onLeave`; they end the exit animation early. Covered by the same suggested fix.
+- [ ] Approve the CI runs. GitHub holds each push from this fork as "action required" until someone with write access approves it.
+- [ ] Re-check both cases in the demo once the author pushes.
 - [ ] Release as 17.0.0.
 
 Issues this should close or affect:
@@ -55,9 +56,11 @@ Issues this should close or affect:
 | #336  | Fixed: no dependency on `@angular/platform-browser/animations`                                                         |
 | #194  | Fixed: the demo confirmed the enter animation plays on every open                                                      |
 | #114  | Partly: transitions and scales are CSS custom properties; a custom animation type still means overriding the keyframes |
-| #78   | Likely fixed; verify in the demo                                                                                       |
+| #78   | Not fixed: the popover still disappears without an exit animation, same as on master. Stays open; see below            |
 
 Already shipped separately in 16.3.2 (#365): the spurious `afterClose` on reopen.
+
+#78 needs its own change after this PR: `_destroyPopoverOnceClosed` disposes the overlay as soon as it detaches, which removes the container before it can animate. Deferring the disposal until the close has finished should fix it.
 
 ## 3. Angular 22 support
 
